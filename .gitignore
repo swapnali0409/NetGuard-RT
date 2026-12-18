@@ -1,1 +1,8 @@
 linux_engine/packet_parser
+
+linux_engine/interfaces
+linux_engine/packet_capture
+linux_engine/ipv4_parser
+*.o
+*.out
+*~
