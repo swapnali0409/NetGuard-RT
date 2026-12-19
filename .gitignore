@@ -6,3 +6,4 @@ linux_engine/ipv4_parser
 *.o
 *.out
 *~
+linux_engine/protocol_parser
