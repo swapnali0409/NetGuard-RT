@@ -1,9 +1,28 @@
-linux_engine/packet_parser
+# Compiled executable files
+linux_engine/condition_demo
+linux_engine/icmp_test
+linux_engine/ids_engine
+linux_engine/ids_integration_test
+linux_engine/ids_test
+linux_engine/multithreading_capture
+linux_engine/mutex_demo
+linux_engine/netguard_engine
+linux_engine/port_scan_test
+linux_engine/producer_consumer
+linux_engine/thread_demo
 
-linux_engine/interfaces
-linux_engine/packet_capture
-linux_engine/ipv4_parser
+# Build files
 *.o
 *.out
+
+# Log files
+*.log
+
+# Backup files
+*_backup.c
 *~
-linux_engine/protocol_parser
+
+# Suspected accidental files
+linux_engine/315+
+linux_engine/ids_intergration_test.c
+linux_engine/netguard_enginee.c
