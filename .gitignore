@@ -10,7 +10,12 @@ linux_engine/netguard_engine
 linux_engine/port_scan_test
 linux_engine/producer_consumer
 linux_engine/thread_demo
-
+# Earlier packet parsing executables
+linux_engine/interfaces
+linux_engine/ipv4_parser
+linux_engine/packet_capture
+linux_engine/packet_parser
+linux_engine/protocol_parser
 # Build files
 *.o
 *.out
