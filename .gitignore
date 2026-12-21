@@ -31,3 +31,9 @@ linux_engine/protocol_parser
 linux_engine/315+
 linux_engine/ids_intergration_test.c
 linux_engine/netguard_enginee.c
+# IPS module executables
+linux_engine/blocklist_test
+linux_engine/ips_engine
+linux_engine/ips_full_test
+linux_engine/ips_integration
+linux_engine/ips_test
