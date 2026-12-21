@@ -45,3 +45,14 @@ linux_engine/firewall_test
 linux_engine/firewall_block_test
 linux_engine/firewall_module_test
 linux_engine/firewall_integration_test
+
+# UART integration executables
+linux_engine/serial_test
+linux_engine/serial_module_test
+linux_engine/serial_dynamic_test
+linux_engine/integrated_engine
+linux_engine/integrated_test
+linux_engine/integrated_dynamic_test
+
+# Header backup files
+*_backup.h
