@@ -37,3 +37,11 @@ linux_engine/ips_engine
 linux_engine/ips_full_test
 linux_engine/ips_integration
 linux_engine/ips_test
+# Advanced IPS and firewall executables
+linux_engine/icmp_source_test
+linux_engine/allowlist_test
+linux_engine/expiration_thread_test
+linux_engine/firewall_test
+linux_engine/firewall_block_test
+linux_engine/firewall_module_test
+linux_engine/firewall_integration_test

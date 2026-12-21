@@ -4,6 +4,9 @@
 #include <pcap.h>
 #include <arpa/inet.h>
 #include <time.h>
+#include <unistd.h>
+#include <stdatomic.h>
+#include "firewall.h"
 #define QUEUE_SIZE 10
 #define MAX_PACKET_SIZE 65535
 #define TOTAL_PACKETS 100
@@ -13,6 +16,13 @@
 #define TIME_WINDOW 5
 #define MAX_BLOCKED_IPS 10
 #define BLOCK_DURATION 10
+#define MAX_ICMP_SOURCES 32
+#define ICMP_THRESHOLD 10
+
+static pthread_mutex_t blocklist_mutex =
+    PTHREAD_MUTEX_INITIALIZER;
+
+static atomic_int expiration_running = 1;
 
 void detect_tcp_attack(unsigned char flags,const char *src_ip);
 void detect_icmp_flood(unsigned char type,const char *src_ip);
@@ -20,7 +30,33 @@ void detect_port_scan(const char *src_ip, unsigned int dst_port);
 void log_alert(const char *alert_type, const char *src_ip);
 void block_ip(const char *ip);
 void log_prevention(const char *action, const char *ip);
+void remove_expired_ips(void);
 
+static void remove_expired_ips_locked(void);
+
+void *expiration_thread(void *arg);
+
+static const char *const protected_ips[]=
+{
+"192.168.1.1",
+"192.168.1.100",
+"192.168.1.101"
+};
+
+#define PROTECTED_IP_COUNT \
+      (sizeof(protected_ips) / sizeof(protected_ips[0]))
+
+int is_protected_ip(const char *ip);
+
+typedef struct
+{
+char src_ip[INET_ADDRSTRLEN];
+unsigned int count;
+time_t window_start;
+int active;
+}ICMPTracker;
+
+static ICMPTracker icmp_trackers[MAX_ICMP_SOURCES] = {0};
 
 typedef struct
 {
@@ -458,25 +494,37 @@ void *analysis_thread(void *arg)
 
 int main(int argc, char *argv[])
 {
-    if(argc > 1)
+    if (argc > 1)
     {
         filter_expression = argv[1];
     }
 
     pthread_t capture;
     pthread_t analysis;
+    pthread_t expiration;
 
     printf("===== NetGuard-RT Engine =====\n");
 
-    if(pthread_create(&analysis, NULL,
-                      analysis_thread, NULL) != 0)
+    if (pthread_create(&expiration, NULL,
+                       expiration_thread, NULL) != 0)
     {
-        fprintf(stderr, "Analysis thread creation failed\n");
+        fprintf(stderr, "Expiration thread creation failed\n");
         return 1;
     }
 
-    if(pthread_create(&capture, NULL,
-                      capture_thread, NULL) != 0)
+    if (pthread_create(&analysis, NULL,
+                       analysis_thread, NULL) != 0)
+    {
+        fprintf(stderr, "Analysis thread creation failed\n");
+
+        atomic_store(&expiration_running, 0);
+        pthread_join(expiration, NULL);
+
+        return 1;
+    }
+
+    if (pthread_create(&capture, NULL,
+                       capture_thread, NULL) != 0)
     {
         fprintf(stderr, "Capture thread creation failed\n");
 
@@ -487,6 +535,9 @@ int main(int argc, char *argv[])
 
         pthread_join(analysis, NULL);
 
+        atomic_store(&expiration_running, 0);
+        pthread_join(expiration, NULL);
+
         return 1;
     }
 
@@ -494,13 +545,19 @@ int main(int argc, char *argv[])
 
     pthread_join(analysis, NULL);
 
+    atomic_store(&expiration_running, 0);
+
+    pthread_join(expiration, NULL);
+
+    pthread_mutex_destroy(&blocklist_mutex);
+
     pthread_mutex_destroy(&lock);
 
     pthread_cond_destroy(&not_empty);
 
     pthread_cond_destroy(&not_full);
 
-    if(capture_error)
+    if (capture_error)
     {
         printf("\nPacket capture failed\n");
         return 1;
@@ -510,33 +567,75 @@ int main(int argc, char *argv[])
 
     return 0;
 }
-void detect_icmp_flood(unsigned char type,const char *src_ip)
+void detect_icmp_flood(unsigned char type,
+                       const char *src_ip)
 {
-    static unsigned int icmp_count = 0;
-    static time_t window_start = 0;
-
-    time_t current_time = time(NULL);
-
     if (type != 8)
         return;
 
-    if (current_time != window_start)
+    time_t now = time(NULL);
+
+    int index = -1;
+    int free_index = -1;
+
+    for (int i = 0; i < MAX_ICMP_SOURCES; i++)
     {
-        window_start = current_time;
-        icmp_count = 0;
+        if (icmp_trackers[i].active &&
+            now != icmp_trackers[i].window_start)
+        {
+            icmp_trackers[i].active = 0;
+        }
+
+        if (icmp_trackers[i].active &&
+            strcmp(icmp_trackers[i].src_ip, src_ip) == 0)
+        {
+            index = i;
+            break;
+        }
+
+        if (!icmp_trackers[i].active &&
+            free_index == -1)
+        {
+            free_index = i;
+        }
     }
 
-    icmp_count++;
+    if (index == -1)
+    {
+        if (free_index == -1)
+        {
+            printf("[IDS] ICMP tracker is full\n");
+            return;
+        }
 
-    printf("ICMP Request Count: %u\n", icmp_count);
+        index = free_index;
 
-    if (icmp_count == 11)
+        snprintf(icmp_trackers[index].src_ip,
+                 sizeof(icmp_trackers[index].src_ip),
+                 "%s", src_ip);
+
+        icmp_trackers[index].count = 0;
+        icmp_trackers[index].window_start = now;
+        icmp_trackers[index].active = 1;
+    }
+
+    ICMPTracker *t = &icmp_trackers[index];
+
+    t->count++;
+
+    printf("ICMP Request Count: %u | Source: %s\n",
+           t->count, src_ip);
+
+    if (t->count == ICMP_THRESHOLD + 1)
     {
         printf("[ALERT] Possible ICMP Flood Detected!\n");
-       log_alert("Possible ICMP Flood", src_ip);
-       block_ip(src_ip);
+
+        log_alert("Possible ICMP Flood", src_ip);
+
+        block_ip(src_ip);
     }
 }
+  
 void detect_port_scan(const char *src_ip,
                       unsigned int dst_port)
 {
@@ -640,7 +739,8 @@ void log_alert(const char *alert_type,
 
     fclose(file);
 }
-void remove_expired_ips(void)
+
+static void remove_expired_ips_locked(void)
 {
     time_t now = time(NULL);
 
@@ -652,10 +752,21 @@ void remove_expired_ips(void)
             printf("[IPS] Simulated unblock: %s\n",
                    blocklist[i].ip);
 
-            log_prevention("SIMULATED UNBLOCK", blocklist[i].ip);
+            log_prevention("SIMULATED UNBLOCK",
+                           blocklist[i].ip);
+
             blocklist[i].active = 0;
         }
     }
+}
+
+void remove_expired_ips(void)
+{
+    pthread_mutex_lock(&blocklist_mutex);
+
+    remove_expired_ips_locked();
+
+    pthread_mutex_unlock(&blocklist_mutex);
 }
 
 void block_ip(const char *ip)
@@ -674,7 +785,19 @@ void block_ip(const char *ip)
         return;
     }
 
-    remove_expired_ips();
+    if (is_protected_ip(ip))
+    {
+        printf("[IPS] Protected IP: %s - Blocking skipped\n",
+               ip);
+
+        log_prevention("BLOCK SKIPPED - PROTECTED IP", ip);
+
+        return;
+    }
+
+    pthread_mutex_lock(&blocklist_mutex);
+
+    remove_expired_ips_locked();
 
     for (int i = 0; i < MAX_BLOCKED_IPS; i++)
     {
@@ -682,6 +805,9 @@ void block_ip(const char *ip)
             strcmp(blocklist[i].ip, ip) == 0)
         {
             printf("[IPS] Already blocked: %s\n", ip);
+
+            pthread_mutex_unlock(&blocklist_mutex);
+
             return;
         }
     }
@@ -700,11 +826,15 @@ void block_ip(const char *ip)
 
             log_prevention("SIMULATED BLOCK", ip);
 
+            pthread_mutex_unlock(&blocklist_mutex);
+
             return;
         }
     }
 
     printf("[IPS] Blocklist is full\n");
+
+    pthread_mutex_unlock(&blocklist_mutex);
 }
 
 
@@ -713,7 +843,8 @@ void log_prevention(const char *action, const char *ip)
     FILE *file;
 
     time_t now = time(NULL);
-    struct tm *t = localtime(&now);
+    struct tm time_info;
+struct tm *t = localtime_r(&now, &time_info);
 
     char timestamp[30];
 
@@ -735,4 +866,55 @@ void log_prevention(const char *action, const char *ip)
             timestamp, action, ip);
 
     fclose(file);
+}
+int is_protected_ip(const char *ip)
+{
+    for (size_t i = 0; i < PROTECTED_IP_COUNT; i++)
+    {
+        if (strcmp(protected_ips[i], ip) == 0)
+        {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+void *expiration_thread(void *arg)
+{
+    (void)arg;
+
+    printf("[IPS] Expiration thread started\n");
+
+    while (atomic_load(&expiration_running))
+    {
+        remove_expired_ips();
+
+        sleep(1);
+    }
+
+    printf("[IPS] Expiration thread stopped\n");
+
+    return NULL;
+}
+int enforce_lab_block(const char *ip)
+{
+    if (ip == NULL)
+        return -1;
+
+    if (strcmp(ip, "192.0.2.2") != 0 ||
+        is_protected_ip(ip))
+    {
+        printf("[IPS] Enforcement rejected\n");
+        return -1;
+    }
+
+    if (firewall_block_lab(ip) != 0)
+    {
+        log_prevention("FIREWALL BLOCK FAILED", ip);
+        return -1;
+    }
+
+    log_prevention("LAB FIREWALL BLOCK", ip);
+
+    return 0;
 }
