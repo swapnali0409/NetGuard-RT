@@ -622,7 +622,7 @@ void StartUARTTask(void *argument)
 		                  if (!overflow &&
 		                      index >= 3 &&
 		                      rxBuffer[0] >= '1' &&
-		                      rxBuffer[0] <= '4' &&
+		                      rxBuffer[0] <= '5' &&
 		                      rxBuffer[1] == ',' &&
 		                      sscanf(rxBuffer + 2,
 		                             "%3u.%3u.%3u.%3u%c",
@@ -651,6 +651,8 @@ void StartUARTTask(void *argument)
 
 		                          case 3:
 		                          case 4:
+
+		                          case 5:
 		                              event.severity = 3;
 		                              break;
 		                      }
@@ -730,8 +732,11 @@ void StartSecurityTask(void *argument)
 
 	          case 4:
 	            attackType = "Port Scan";
-	            break;
 
+	            break;
+	          case 5:
+	              attackType = "Modbus Policy Violation";
+	              break;
 	          default:
 	            attackType = "Unknown Event";
 	            break;
