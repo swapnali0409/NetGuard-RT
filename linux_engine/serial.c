@@ -45,7 +45,7 @@ int serial_open(const char *device)
 
 int serial_send_event(int fd, char event)
 {
-    if (event < '1' || event > '4')
+    if (event < '1' || event > '5')
     {
         fprintf(stderr, "Invalid event code\n");
         return -1;
@@ -87,7 +87,7 @@ int serial_send_security_event(int fd,
 {
     struct in_addr addr;
 
-    if (event < '1' || event > '4')
+    if (event < '1' || event > '5')
     {
         fprintf(stderr, "Invalid event code\n");
         return -1;

@@ -69,3 +69,16 @@ firmware/**/Release/
 *.d
 *.launch
 /linux_engine/heartbeat_test
+
+# Modbus compiled executables
+/linux_engine/modbus_capture
+/linux_engine/modbus_engine
+/linux_engine/modbus_integration_test
+/linux_engine/modbus_parser_test
+/linux_engine/modbus_policy_test
+/linux_engine/modbus_security_test
+
+# Python generated files
+__pycache__/
+*.pyc
+.venv/
