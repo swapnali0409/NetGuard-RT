@@ -24,6 +24,7 @@
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
 #include <string.h>
+#include <stdatomic.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -34,6 +35,12 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 
+#define HEARTBEAT_TIMEOUT_MS 3000U
+#define HEALTH_CHECK_INTERVAL_MS 1000U
+#define LINUX_TIMEOUT_MS 5000U
+#define FAULT_INJECTION_TEST 0U
+#define FAULT_INJECTION_TIME_MS 20000U
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -42,6 +49,8 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+IWDG_HandleTypeDef hiwdg;
+
 UART_HandleTypeDef huart2;
 
 /* Definitions for LEDTask */
@@ -55,7 +64,7 @@ const osThreadAttr_t LEDTask_attributes = {
 osThreadId_t UARTTaskHandle;
 const osThreadAttr_t UARTTask_attributes = {
   .name = "UARTTask",
-  .stack_size = 256 * 4,
+  .stack_size = 512 * 4,
   .priority = (osPriority_t) osPriorityBelowNormal,
 };
 /* Definitions for SecurityTask */
@@ -64,6 +73,13 @@ const osThreadAttr_t SecurityTask_attributes = {
   .name = "SecurityTask",
   .stack_size = 512 * 4,
   .priority = (osPriority_t) osPriorityAboveNormal,
+};
+/* Definitions for HealthTask */
+osThreadId_t HealthTaskHandle;
+const osThreadAttr_t HealthTask_attributes = {
+  .name = "HealthTask",
+  .stack_size = 512 * 4,
+  .priority = (osPriority_t) osPriorityNormal,
 };
 /* Definitions for SecurityQueue */
 osMessageQueueId_t SecurityQueueHandle;
@@ -80,6 +96,11 @@ osMessageQueueId_t RxByteQueueHandle;
 const osMessageQueueAttr_t RxByteQueue_attributes = {
   .name = "RxByteQueue"
 };
+/* Definitions for UARTMutex */
+osMutexId_t UARTMutexHandle;
+const osMutexAttr_t UARTMutex_attributes = {
+  .name = "UARTMutex"
+};
 /* USER CODE BEGIN PV */
 
 static uint8_t uartRxByte;
@@ -88,6 +109,43 @@ static volatile uint32_t uartRearmErrors = 0;
 static volatile uint32_t uartErrorCount = 0;
 static volatile uint32_t uartLastError = 0;
 
+/* Health monitoring variables */
+
+static volatile uint32_t healthUptime = 0;
+static volatile uint32_t healthTaskCount = 0;
+static volatile uint32_t healthDroppedBytes = 0;
+static volatile uint32_t healthUartErrors = 0;
+static volatile uint32_t healthRearmErrors = 0;
+
+static _Atomic uint32_t uartHeartbeat = 0;
+static _Atomic uint32_t securityHeartbeat = 0;
+static _Atomic uint32_t ledHeartbeat = 0;
+
+/* Task health status variables */
+static volatile uint32_t uartTaskHealthy = 0;
+static volatile uint32_t securityTaskHealthy = 0;
+static volatile uint32_t ledTaskHealthy = 0;
+static volatile uint32_t systemHealthy = 0;
+
+/* Linux communication monitoring */
+
+static _Atomic uint32_t linuxHeartbeat = 0;
+static _Atomic uint32_t linuxHeartbeatReceived = 0;
+
+static volatile uint32_t linuxCommunicationHealthy = 0;
+
+/* Task startup validation */
+static _Atomic uint32_t uartTaskStarted = 0;
+static _Atomic uint32_t securityTaskStarted = 0;
+static _Atomic uint32_t ledTaskStarted = 0;
+
+/* Queue failure counters */
+static volatile uint32_t droppedSecurityEvents = 0;
+static volatile uint32_t droppedLEDUpdates = 0;
+
+static uint32_t watchdogResetDetected = 0;
+static uint32_t resetFlags = 0;
+static volatile uint32_t watchdogRefreshCount = 0;
 
 /* USER CODE END PV */
 
@@ -95,9 +153,11 @@ static volatile uint32_t uartLastError = 0;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART2_UART_Init(void);
+static void MX_IWDG_Init(void);
 void StartLEDTask(void *argument);
 void StartUARTTask(void *argument);
 void StartSecurityTask(void *argument);
+void StartHealthTask(void *argument);
 
 /* USER CODE BEGIN PFP */
 
@@ -138,12 +198,33 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_USART2_UART_Init();
+  MX_IWDG_Init();
   /* USER CODE BEGIN 2 */
+
+  /* Capture reset reason */
+
+  resetFlags = RCC->CSR;
+
+  if (__HAL_RCC_GET_FLAG(RCC_FLAG_IWDGRST) != RESET)
+  {
+      watchdogResetDetected = 1;
+  }
+  else
+  {
+      watchdogResetDetected = 0;
+  }
+
+  /* Clear reset flags for the next reset */
+
+  __HAL_RCC_CLEAR_RESET_FLAGS();
 
   /* USER CODE END 2 */
 
   /* Init scheduler */
   osKernelInitialize();
+  /* Create the mutex(es) */
+  /* creation of UARTMutex */
+  UARTMutexHandle = osMutexNew(&UARTMutex_attributes);
 
   /* USER CODE BEGIN RTOS_MUTEX */
   /* add mutexes, ... */
@@ -180,6 +261,9 @@ int main(void)
 
   /* creation of SecurityTask */
   SecurityTaskHandle = osThreadNew(StartSecurityTask, NULL, &SecurityTask_attributes);
+
+  /* creation of HealthTask */
+  HealthTaskHandle = osThreadNew(StartHealthTask, NULL, &HealthTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -222,9 +306,10 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSI;
   RCC_OscInitStruct.HSIState = RCC_HSI_ON;
   RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.LSIState = RCC_LSI_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
   RCC_OscInitStruct.PLL.PLLM = 16;
@@ -250,6 +335,34 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief IWDG Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_IWDG_Init(void)
+{
+
+  /* USER CODE BEGIN IWDG_Init 0 */
+
+  /* USER CODE END IWDG_Init 0 */
+
+  /* USER CODE BEGIN IWDG_Init 1 */
+
+  /* USER CODE END IWDG_Init 1 */
+  hiwdg.Instance = IWDG;
+  hiwdg.Init.Prescaler = IWDG_PRESCALER_64;
+  hiwdg.Init.Reload = 2499;
+  if (HAL_IWDG_Init(&hiwdg) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN IWDG_Init 2 */
+
+  /* USER CODE END IWDG_Init 2 */
+
 }
 
 /**
@@ -383,39 +496,50 @@ void StartLEDTask(void *argument)
 	  uint32_t delayTime = 1000;
   for(;;)
   {
-	  if(osMessageQueueGet(AlertQueueHandle,
-	                           &newSeverity,
-	                           NULL, 0) == osOK)
-	      {
-	        severity = newSeverity;
-	      }
+#if FAULT_INJECTION_TEST
 
-	      switch(severity)
-	      {
-	        case 0:
-	          delayTime = 1000;
-	          break;
+if (!watchdogResetDetected &&
+    HAL_GetTick() >= FAULT_INJECTION_TIME_MS)
+{
+    osThreadSuspend(osThreadGetId());
+}
 
-	        case 1:
-	          delayTime = 500;
-	          break;
+#endif
+	  atomic_store(&ledHeartbeat, HAL_GetTick());
+	  atomic_store(&ledTaskStarted, 1U);
+	        if (osMessageQueueGet(AlertQueueHandle,
+	                             &newSeverity,
+	                             NULL, 0) == osOK)
+	        {
+	            severity = newSeverity;
+	        }
 
-	        case 2:
-	          delayTime = 250;
-	          break;
+	        switch (severity)
+	        {
+	            case 0:
+	                delayTime = 1000;
+	                break;
 
-	        case 3:
-	          delayTime = 100;
-	          break;
+	            case 1:
+	                delayTime = 500;
+	                break;
 
-	        default:
-	          delayTime = 1000;
-	          break;
-	      }
+	            case 2:
+	                delayTime = 250;
+	                break;
 
-	      HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
+	            case 3:
+	                delayTime = 100;
+	                break;
 
-	      osDelay(delayTime);
+	            default:
+	                delayTime = 1000;
+	                break;
+	        }
+
+	        HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
+
+	        osDelay(delayTime);
   }
   /* USER CODE END 5 */
 }
@@ -455,10 +579,12 @@ void StartUARTTask(void *argument)
 
 	   for (;;)
 	   {
+		   atomic_store(&uartHeartbeat, HAL_GetTick());
+		   atomic_store(&uartTaskStarted, 1U);
 		   if (osMessageQueueGet(RxByteQueueHandle,
 		                                &rxData,
 		                                NULL,
-		                                osWaitForever) == osOK)
+		                                100) == osOK)
 		          {
 		              if (uartDroppedBytes != lastDroppedBytes)
 		              {
@@ -478,6 +604,20 @@ void StartUARTTask(void *argument)
 		              if (rxData == '\n')
 		              {
 		                  rxBuffer[index] = '\0';
+
+		                  /* Check Linux heartbeat message */
+
+		                  if (!overflow && index == 2 &&
+		                      strcmp(rxBuffer, "HB") == 0)
+		                  {
+		                      atomic_store(&linuxHeartbeat, HAL_GetTick());
+		                      atomic_store(&linuxHeartbeatReceived, 1U);
+
+		                      index = 0;
+		                      overflow = 0;
+
+		                      continue;
+		                  }
 
 		                  if (!overflow &&
 		                      index >= 3 &&
@@ -515,10 +655,11 @@ void StartUARTTask(void *argument)
 		                              break;
 		                      }
 
-		                      osMessageQueuePut(SecurityQueueHandle,
-		                                        &event,
-		                                        0,
-		                                        osWaitForever);
+		                      if (osMessageQueuePut(SecurityQueueHandle,
+		                                            &event, 0, 100) != osOK)
+		                      {
+		                          droppedSecurityEvents++;
+		                      }
 		                  }
 
 		                  index = 0;
@@ -559,14 +700,20 @@ void StartSecurityTask(void *argument)
 	  const char *severityText;
   for(;;)
   {
+	  atomic_store(&securityHeartbeat, HAL_GetTick());
+	  atomic_store(&securityTaskStarted, 1U);
+
 	  if(osMessageQueueGet(SecurityQueueHandle,
 	                           &receivedEvent,
 	                           NULL,
-	                           osWaitForever) == osOK)
+	                           100) == osOK)
 	      {
-		  osMessageQueuePut(AlertQueueHandle,
-		                    &receivedEvent.severity,
-		                    0, osWaitForever);
+		  if (osMessageQueuePut(AlertQueueHandle,
+		                        &receivedEvent.severity,
+		                        0, 100) != osOK)
+		  {
+		      droppedLEDUpdates++;
+		  }
 	        switch(receivedEvent.event_id)
 	        {
 	          case 1:
@@ -624,13 +771,159 @@ void StartSecurityTask(void *argument)
 	                 receivedEvent.source_ip,
 	                 (unsigned long)receivedEvent.timestamp);
 
-	        HAL_UART_Transmit(&huart2,
-	                          (uint8_t *)buffer,
-	                          strlen(buffer), 100);
+	        if (osMutexAcquire(UARTMutexHandle, 100) == osOK)
+	        {
+	            HAL_UART_Transmit(&huart2,
+	                              (uint8_t *)buffer,
+	                              strlen(buffer), 100);
+
+	            osMutexRelease(UARTMutexHandle);
+	        }
 	      }
 
   }
   /* USER CODE END StartSecurityTask */
+}
+
+/* USER CODE BEGIN Header_StartHealthTask */
+/**
+* @brief Function implementing the HealthTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartHealthTask */
+void StartHealthTask(void *argument)
+{
+  /* USER CODE BEGIN StartHealthTask */
+  /* Infinite loop */
+
+	uint32_t now;
+	    uint32_t uartLast;
+	    uint32_t securityLast;
+	    uint32_t ledLast;
+
+	    char healthBuffer[384];
+
+	    osDelay(1000);
+  for(;;)
+  {
+	  /* Read task heartbeats */
+
+	        uartLast = atomic_load(&uartHeartbeat);
+	        securityLast = atomic_load(&securityHeartbeat);
+	        ledLast = atomic_load(&ledHeartbeat);
+
+	        now = HAL_GetTick();
+
+	        /* Collect system diagnostics */
+
+	        healthUptime = now;
+	        healthTaskCount = osThreadGetCount();
+	        healthDroppedBytes = uartDroppedBytes;
+	        healthUartErrors = uartErrorCount;
+	        healthRearmErrors = uartRearmErrors;
+
+	        /* Validate task health */
+
+	        uartTaskHealthy =
+	            atomic_load(&uartTaskStarted) &&
+	            ((now - uartLast) < HEARTBEAT_TIMEOUT_MS);
+
+	        securityTaskHealthy =
+	            atomic_load(&securityTaskStarted) &&
+	            ((now - securityLast) < HEARTBEAT_TIMEOUT_MS);
+
+	        ledTaskHealthy =
+	            atomic_load(&ledTaskStarted) &&
+	            ((now - ledLast) < HEARTBEAT_TIMEOUT_MS);
+
+	        systemHealthy = uartTaskHealthy &&
+	                        securityTaskHealthy &&
+	                        ledTaskHealthy;
+
+	        /* Refresh watchdog */
+
+	        if (systemHealthy)
+	        {
+	            if (HAL_IWDG_Refresh(&hiwdg) == HAL_OK)
+	            {
+	                watchdogRefreshCount++;
+	            }
+	        }
+
+	        /* Check Linux communication health */
+
+	        /* Check Linux communication health */
+
+	        uint32_t hbReceived =
+	            atomic_load(&linuxHeartbeatReceived);
+
+	        uint32_t linuxLast =
+	            atomic_load(&linuxHeartbeat);
+
+	        uint32_t communicationNow = HAL_GetTick();
+
+	        linuxCommunicationHealthy =
+	            hbReceived &&
+	            ((communicationNow - linuxLast) < LINUX_TIMEOUT_MS);
+
+	        /* Generate system health report */
+
+	        snprintf(healthBuffer, sizeof(healthBuffer),
+	                 "\r\n===== SYSTEM HEALTH =====\r\n"
+	                 "Uptime        : %lu ms\r\n"
+	                 "UART Task     : %s\r\n"
+	                 "Security Task : %s\r\n"
+	                 "LED Task      : %s\r\n"
+	                 "Linux Link    : %s\r\n"
+	                 "System Tasks  : %s\r\n"
+	                 "Dropped Bytes : %lu\r\n"
+	                 "UART Errors   : %lu\r\n"
+	                 "Rearm Errors  : %lu\r\n"
+	                 "Dropped Events: %lu\r\n"
+	        		"LED Drops     : %lu\r\n"
+	        		"Watchdog Reset: %s\r\n"
+	        		"IWDG Refresh  : %lu\r\n",
+
+	                 (unsigned long)healthUptime,
+
+	                 uartTaskHealthy ? "OK" : "FAULT",
+
+	                 securityTaskHealthy ? "OK" : "FAULT",
+
+	                 ledTaskHealthy ? "OK" : "FAULT",
+
+	                 linuxCommunicationHealthy ?
+	                 "CONNECTED" : "DISCONNECTED",
+
+	                 systemHealthy ? "HEALTHY" : "FAULT",
+
+	                 (unsigned long)healthDroppedBytes,
+
+	                 (unsigned long)healthUartErrors,
+
+	                 (unsigned long)healthRearmErrors,
+
+	                 (unsigned long)droppedSecurityEvents,
+
+					 (unsigned long)droppedLEDUpdates,
+					 watchdogResetDetected ? "YES" : "NO",
+					 (unsigned long)watchdogRefreshCount);
+
+	        /* Transmit report safely */
+
+	        if (osMutexAcquire(UARTMutexHandle, 100) == osOK)
+	        {
+	            HAL_UART_Transmit(&huart2,
+	                              (uint8_t *)healthBuffer,
+	                              strlen(healthBuffer), 100);
+
+	            osMutexRelease(UARTMutexHandle);
+	        }
+
+	        osDelay(HEALTH_CHECK_INTERVAL_MS);
+  }
+  /* USER CODE END StartHealthTask */
 }
 
 /**
