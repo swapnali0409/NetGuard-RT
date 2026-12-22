@@ -68,3 +68,4 @@ firmware/**/Release/
 *.su
 *.d
 *.launch
+/linux_engine/heartbeat_test
