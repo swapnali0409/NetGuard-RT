@@ -56,3 +56,15 @@ linux_engine/integrated_dynamic_test
 
 # Header backup files
 *_backup.h
+
+# STM32 firmware build artifacts
+firmware/**/Debug/
+firmware/**/Release/
+*.elf
+*.hex
+*.bin
+*.map
+*.list
+*.su
+*.d
+*.launch
