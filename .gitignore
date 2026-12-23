@@ -82,3 +82,4 @@ firmware/**/Release/
 __pycache__/
 *.pyc
 .venv/
+/linux_engine/netguard_target
