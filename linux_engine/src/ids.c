@@ -1,3 +1,4 @@
+#include "config.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -7,12 +8,6 @@
 #include "ips.h"
 #include "logger.h"
 
-#define MAX_SOURCES 32
-#define MAX_PORTS 100
-#define PORT_THRESHOLD 5
-#define TIME_WINDOW 5
-#define MAX_ICMP_SOURCES 32
-#define ICMP_THRESHOLD 10
 typedef struct
 {
 char src_ip[INET_ADDRSTRLEN];

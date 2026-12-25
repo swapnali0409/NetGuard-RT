@@ -1,3 +1,4 @@
+#include "config.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -6,8 +7,6 @@
 #include "capture.h"
 #include "parser.h"
 
-#define QUEUE_SIZE 10
-#define TOTAL_PACKETS 100
 
 static Packet queue[QUEUE_SIZE];
 
@@ -17,7 +16,7 @@ static int count = 0;
 static int capture_done = 0;
 static int capture_error = 0;
 
-static const char *filter_expression = "ip";
+static const char *filter_expression = DEFAULT_FILTER;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -70,7 +69,7 @@ void *capture_thread(void *arg)
     char errbuf[PCAP_ERRBUF_SIZE];
 
     pcap_t *handle = pcap_open_live(
-        "lo", MAX_PACKET_SIZE, 0, 1000, errbuf);
+        CAPTURE_INTERFACE, MAX_PACKET_SIZE, 0, CAPTURE_TIMEOUT_MS, errbuf);
 
     if(handle == NULL)
     {
@@ -166,7 +165,8 @@ void *analysis_thread(void *arg)
             break;
         }
 
-        packet = queue[front];
+        packet.length = queue[front].length;
+        memcpy(packet.data, queue[front].data,packet.length);
 
         front = (front + 1) % QUEUE_SIZE;
 

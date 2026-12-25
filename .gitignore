@@ -83,3 +83,5 @@ __pycache__/
 *.pyc
 .venv/
 /linux_engine/netguard_target
+
+/linux_engine/build/

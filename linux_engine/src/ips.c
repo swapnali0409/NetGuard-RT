@@ -1,3 +1,4 @@
+#include "config.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -10,8 +11,6 @@
 #include "logger.h"
 #include "firewall.h"
 
-#define MAX_BLOCKED_IPS 10
-#define BLOCK_DURATION 10
 static pthread_mutex_t blocklist_mutex =
     PTHREAD_MUTEX_INITIALIZER;
 

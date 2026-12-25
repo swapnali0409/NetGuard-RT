@@ -4,7 +4,7 @@
 #include "parser.h"
 #include "ids.h"
 
-void inspect_modbus(const uint8_t *payload, unsigned int payload_len, unsigned int src_port, unsigned int dst_port, const char *src_ip);
+#include "modbus_inspection.h"
 
 void analyze_packet(Packet *packet)
 {
