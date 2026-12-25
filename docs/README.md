@@ -1,0 +1,27 @@
+# NetGuard-RT Engineering Documentation
+
+This directory is a concise revision and project-development record. Modules 1–4 follow the original project README; Modules 5–11 group the subsequent implementation milestones documented in the Git history and recorded development tests.
+
+| Module | Documentation |
+| --- | --- |
+| 1 | [Linux Development Environment Setup](module01_linux_setup.md) |
+| 2 | [Initial Network Packet Capture with tcpdump](module02_tcpdump.md) |
+| 3 | [Network Interface Discovery](module03_interface_discovery.md) |
+| 4 | [Live Network Packet Capture Engine](module04_live_packet_capture.md) |
+| 5 | [Network Protocol Parsing](module05_protocol_parsing.md) |
+| 6 | [Multithreaded Packet Capture and Processing](module06_multithreading.md) |
+| 7 | [Rule-Based Intrusion Detection System (IDS)](module07_intrusion_detection.md) |
+| 8 | [Intrusion Prevention System (IPS) and Lab Firewall Integration](module08_intrusion_prevention.md) |
+| 9 | [STM32 FreeRTOS Security Supervisor and UART Integration](module09_freertos_uart_integration.md) |
+| 10 | [FreeRTOS System Health, Heartbeat and Watchdog](module10_health_watchdog.md) |
+| 11 | [Modbus TCP Industrial Protocol Security](module11_modbus_security.md) |
+| 12 | [Embedded Linux Deployment](module12_buildroot.md) |
+| 13 | [Modular Architecture and Optimization](module13_modular_architecture.md) |
+
+## How to revise
+1. Read the objective and implementation stages.
+2. Review the source files, key commands and concepts.
+3. Recall the verified results and limitations.
+4. Explain the decisions in your own words.
+
+The recorded tests are educational laboratory or bench results, not industrial certification, hard real-time guarantees or production security validation.
