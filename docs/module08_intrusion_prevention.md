@@ -35,3 +35,32 @@ Ordinary detection-triggered blocking remains simulated in the engine. Real nfta
 
 ## Status
 Completed as a simulated IPS with separate controlled firewall validation.
+
+## Experimental results and validation
+
+### Temporary simulated block and isolated firewall verification
+
+**Recorded terminal output — 21 December 2026.** Selected prevention log lines:
+
+```text
+[2026-12-21 15:40:20] [IPS] SIMULATED BLOCK | IP: 192.168.1.50
+[2026-12-21 15:40:20] [IPS] SIMULATED BLOCK | IP: 192.168.1.60
+[2026-12-21 15:40:30] [IPS] SIMULATED UNBLOCK | IP: 192.168.1.50
+[2026-12-21 15:40:30] [IPS] SIMULATED UNBLOCK | IP: 192.168.1.60
+```
+
+Separate controlled network namespace experiment:
+
+| Lab test | Observed result |
+| --- | --- |
+| During 60-second nftables block | 4 sent, 0 received, 100% packet loss |
+| Drop-rule counter | 4 packets, 336 bytes |
+| After timeout expiry | 4 sent, 4 received, 0% packet loss |
+| C firewall communication | PASS |
+
+```text
+ip saddr @blocked_ips counter packets 4 bytes 336 drop
+[PASS] Firewall communication successful
+```
+
+**Observation:** The simulated blocklist expired entries after 10 seconds. The separate real nftables timeout test dropped traffic in an isolated lab and restored connectivity after expiry. These are distinct experiments; automatic engine responses are still simulated by default.

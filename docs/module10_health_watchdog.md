@@ -39,3 +39,59 @@ Linux disconnection is reported separately from firmware task health. The watchd
 
 ## Status
 Completed in bench testing.
+
+## Experimental results and validation
+
+### Heartbeat, health supervision and watchdog recovery
+
+**Recorded STM32 UART output — 22 December 2026.** Excerpts from separate tests.
+
+Heartbeat received:
+
+```text
+UART Task     : OK
+Security Task : OK
+LED Task      : OK
+Linux Link    : CONNECTED
+System Tasks  : HEALTHY
+```
+
+Normal post-reset report:
+
+```text
+===== SYSTEM HEALTH =====
+Uptime        : 5105 ms
+UART Task     : OK
+Security Task : OK
+LED Task      : OK
+Linux Link    : DISCONNECTED
+System Tasks  : HEALTHY
+Dropped Bytes : 0
+UART Errors   : 0
+Rearm Errors  : 0
+Dropped Events: 0
+LED Drops     : 0
+Watchdog Reset: NO
+IWDG Refresh  : 5
+```
+
+Controlled fault-injection recovery report:
+
+```text
+===== SYSTEM HEALTH =====
+Uptime        : 111809 ms
+UART Task     : OK
+Security Task : OK
+LED Task      : OK
+Linux Link    : DISCONNECTED
+System Tasks  : HEALTHY
+Dropped Bytes : 0
+UART Errors   : 0
+Rearm Errors  : 0
+Dropped Events: 0
+LED Drops     : 0
+Watchdog Reset: YES
+IWDG Refresh  : 109
+```
+
+**Observation:** The Linux heartbeat state changed when communication stopped, independently of local firmware health. The recorded watchdog reset flag confirms a controlled recovery test; it does not establish full fault coverage.

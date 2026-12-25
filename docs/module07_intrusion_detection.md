@@ -41,3 +41,37 @@ Thresholds are experimental; false-positive rates, evasion resistance and real-w
 
 ## Status
 Completed in controlled software and local lab tests.
+
+## Experimental results and validation
+
+### Rule-based detection and log verification
+
+**Recorded terminal output — 20 December 2026.** Excerpt from the isolated integration test:
+
+```text
+===== NORMAL TRAFFIC =====
+Distinct Ports: 1 | Source: 192.168.1.10
+
+===== SUSPICIOUS TRAFFIC =====
+Distinct Ports: 1 | Source: 192.168.1.20
+Distinct Ports: 2 | Source: 192.168.1.20
+Distinct Ports: 3 | Source: 192.168.1.20
+Distinct Ports: 4 | Source: 192.168.1.20
+Distinct Ports: 5 | Source: 192.168.1.20
+Distinct Ports: 6 | Source: 192.168.1.20
+[ALERT] Possible Port Scan Detected!
+Suspicious Source IP: 192.168.1.20
+```
+
+Recorded `tail -n 6 security_alerts.log` output:
+
+```text
+[2026-12-20 15:38:17] [ALERT] Suspicious SYN+FIN | Source: 192.168.1.20
+[2026-12-20 15:38:17] [ALERT] Suspicious SYN+RST | Source: 192.168.1.20
+[2026-12-20 15:38:17] [ALERT] NULL TCP Flags | Source: 192.168.1.20
+[2026-12-20 15:38:17] [ALERT] Possible Xmas Scan | Source: 192.168.1.20
+[2026-12-20 15:38:17] [ALERT] Possible ICMP Flood | Source: 192.168.1.30
+[2026-12-20 15:38:17] [ALERT] Possible Port Scan | Source: 192.168.1.40
+```
+
+**Observation:** The normal single-port case did not raise the port-scan alert. The synthetic suspicious cases produced six logged rule categories. This verifies the tested conditions, not detection accuracy on real-world networks.

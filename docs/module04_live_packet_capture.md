@@ -48,3 +48,21 @@ Initial capture was fixed-count and interface-specific. It did not yet parse pro
 
 ## Status
 Completed.
+
+## Experimental results and validation
+
+### Live packet capture and normal ping
+
+![Two original terminals showing live packet metadata and successful ping](evidence/04-live-packet-capture.webp)
+
+*Original terminal screenshot, 16 December 2026.*
+
+| Measurement | Observed |
+| --- | --- |
+| Ping requests sent | 4 |
+| Ping replies received | 4 |
+| Packet loss | 0% |
+| Captured records | 8 |
+| Captured frame length | 98 bytes |
+
+**Observation:** The packet callback produced individual packet lengths and timestamps while the second terminal generated normal local traffic. The capture terminated successfully at its configured packet limit.

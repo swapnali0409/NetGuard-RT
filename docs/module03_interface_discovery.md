@@ -35,3 +35,20 @@ The original application lists interfaces; automatic selection of the appropriat
 
 ## Status
 Completed.
+
+## Experimental results and validation
+
+### Interface discovery result
+
+![C libpcap interface discovery terminal output with eight capture devices](evidence/03-interface-discovery.webp)
+
+*Original terminal screenshot, 16 December 2026, after correcting a compilation typo.*
+
+| Result | Observed |
+| --- | --- |
+| Capture devices | 8 |
+| Loopback device | lo |
+| Virtual network interface | enp0s3 |
+| Other capture devices | any, bluetooth-monitor, nflog, nfqueue, dbus-system, dbus-session |
+
+**Observation:** The application returned device names and descriptions dynamically using libpcap. The listed devices are specific to this VM.

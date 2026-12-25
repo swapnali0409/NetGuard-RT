@@ -49,3 +49,25 @@ Thread and synchronization examples and the integrated packet-monitoring engine 
 
 ## Status
 Completed; architecture further modularized in Module 13.
+
+## Experimental results and validation
+
+### POSIX thread demonstration
+
+![Original terminal output showing capture and analysis threads completing](evidence/06-posix-threads.webp)
+
+*Original terminal screenshot, 19 December 2026.*
+
+Selected lines from the screenshot:
+
+```text
+NetGuard-RT Multithreading Demo
+Capture Thread: Packet 1
+Analysis Thread: Iteration 1
+...
+Capture Thread: Packet 5
+Analysis Thread: Iteration 5
+Both thread completed.
+```
+
+**Observation:** Both threads executed and completed. Interleaved output demonstrates concurrent execution, not a measured speedup or a guarantee of real-time scheduling. The bounded queue and synchronization primitives were added in subsequent development.

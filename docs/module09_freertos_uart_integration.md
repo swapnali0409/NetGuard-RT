@@ -43,3 +43,31 @@ The UART link is a local, experimental transport without cryptographic authentic
 
 ## Status
 Completed; health and watchdog supervision added in Module 10.
+
+## Experimental results and validation
+
+### Linux-to-STM32 security event reporting
+
+![Original Linux terminal showing synthetic alerts and UART event transmission](evidence/09-linux-events.webp)
+
+![Original STM32 UART terminal showing security event reports](evidence/09-stm32-events.webp)
+
+*Original terminal screenshots, 21 December 2026. The early integrated test shows the Linux sender and the receiver reports.*
+
+Later dynamic integration test, recorded terminal output:
+
+| Alert | Source IP shown by STM32 | Severity |
+| --- | --- | --- |
+| Suspicious TCP Flags | 10.10.10.25 | MEDIUM |
+| ICMP Flood | 10.20.20.35 | HIGH |
+| Port Scan | 10.30.30.45 | HIGH |
+
+```text
+===== SECURITY EVENT =====
+Attack Type : Port Scan
+Severity    : HIGH
+Source IP   : 10.30.30.45
+Timestamp   : 1537582 ms
+```
+
+**Observation:** The serial event codes and later dynamic IP messages were decoded and reported by physical STM32 firmware. The timestamps are controller uptime in milliseconds, not Linux wall-clock time. The synthetic test does not measure UART latency or security against tampering.

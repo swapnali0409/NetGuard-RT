@@ -43,3 +43,45 @@ The read-only policy is project-specific; legitimate industrial systems may requ
 
 ## Status
 Completed in virtual PLC and STM32 bench tests.
+
+## Experimental results and validation
+
+### Virtual PLC and Modbus security integration
+
+**Recorded terminal output — 22 December 2026.**
+
+```text
+Connected to Virtual PLC
+Temperature: 25 C
+Humidity: 60 %
+Motor Speed: 1500 RPM
+Current: 12 mA
+```
+
+Selected lines from the normal read and synthetic policy-violation tests:
+
+```text
+Function Code: 0x03
+Operation: Read Holding Registers
+Start Address: 0
+Register Quantity: 4
+[SECURITY] Allowed Read Operation
+
+Function Code: 0x06
+[ALERT] Unauthorized Modbus Write Request
+[ALERT] Function Code: 0x06
+[UART] Event 5 sent to STM32
+[IPS] Simulated block: 10.10.10.25
+```
+
+Actual STM32 serial response:
+
+```text
+===== SECURITY EVENT =====
+Attack Type : Modbus Policy Violation
+Severity    : HIGH
+Source IP   : 10.10.10.25
+Timestamp   : 1078540 ms
+```
+
+**Observation:** A virtual PLC read was decoded and allowed; the synthetic write was flagged, logged and reported to the STM32. The block action was simulated. No physical PLC command was executed or proven to be prevented.

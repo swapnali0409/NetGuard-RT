@@ -34,3 +34,20 @@ No custom network capture application at this stage.
 
 ## Status
 Completed. See the [initial project README](../README.md).
+
+## Experimental results and validation
+
+### Development environment verification
+
+![Original terminal screenshot showing GCC, tcpdump, libpcap and Git versions](evidence/01-tools-and-tcpdump.webp)
+
+*Original terminal screenshot, 16 December 2026. The same session also contains the first ICMP capture.*
+
+| Tool | Version shown |
+| --- | --- |
+| GCC | 13.3.0 |
+| tcpdump | 4.99.4 |
+| libpcap | 1.10.4 |
+| Git | 2.43.0 |
+
+**Observation:** The development tools were installed and available from the Ubuntu shell. These are host-tool versions, not the later Buildroot target versions.

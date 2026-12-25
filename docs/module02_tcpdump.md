@@ -43,3 +43,21 @@ Only local loopback traffic was examined. No packet decoding or detection logic 
 
 ## Status
 Completed. Results are recorded in the [initial project README](../README.md).
+
+## Experimental results and validation
+
+### Loopback ICMP capture
+
+![tcpdump output showing four echo requests and four echo replies](evidence/01-tools-and-tcpdump.webp)
+
+*Original terminal screenshot, 16 December 2026.*
+
+Selected lines from the screenshot:
+
+```text
+8 packets captured
+16 packets received by filter
+0 packets dropped by kernel
+```
+
+**Observation:** Four requests and four replies were displayed. The filter-received count is distinct from the number of displayed packets; it should not be interpreted as packet loss. This is an initial local capture experiment, not a throughput test.

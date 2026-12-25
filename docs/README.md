@@ -25,3 +25,7 @@ This directory is a concise revision and project-development record. Modules 1â€
 4. Explain the decisions in your own words.
 
 The recorded tests are educational laboratory or bench results, not industrial certification, hard real-time guarantees or production security validation.
+
+## Experimental evidence
+
+Each module above now includes an **Experimental results and validation** section. Original output screenshots are stored in [evidence/](evidence/); other modules use selected terminal transcripts and measured result tables from the recorded development sessions. Screenshots are original captures, not recreated images. No new experiments were run for this documentation update. The distinction between simulation, isolated firewall tests, physical STM32 bench tests and QEMU deployment is retained.
