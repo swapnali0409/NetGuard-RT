@@ -29,4 +29,9 @@
 #define SECURITY_ALERT_LOG "security_alerts.log"
 #define PREVENTION_EVENT_LOG "prevention_events.log"
 
+
+/* Modbus rate monitoring */
+#define MODBUS_RATE_LIMIT 10
+#define MODBUS_RATE_WINDOW_MS 1000
+#define MAX_MODBUS_SOURCES 32
 #endif

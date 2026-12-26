@@ -77,7 +77,7 @@ int main(void)
     inspect_modbus(read_request,
                    sizeof(read_request),
                    42000, MODBUS_TCP_PORT,
-                   "198.51.100.40");
+                   "127.0.0.1");
 
     assert(alerts == 3);
 
@@ -88,7 +88,7 @@ int main(void)
     inspect_modbus(write_request,
                    sizeof(write_request),
                    42000, MODBUS_TCP_PORT,
-                   "198.51.100.40");
+                   "127.0.0.1");
 
     assert(alerts == 4);
     assert(strcmp(last_alert,

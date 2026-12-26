@@ -8,6 +8,55 @@ uint16_t read_u16(const uint8_t *data)
     return ((uint16_t)data[0] << 8) | data[1];
 }
 
+ModbusValidation modbus_validate(
+    const uint8_t *data,
+    size_t size,
+    int is_request)
+{
+    if (data == NULL)
+        return MODBUS_INVALID_HEADER;
+
+    if (size < 8)
+        return MODBUS_FRAME_UNCERTAIN;
+
+    uint16_t protocol_id = read_u16(data + 2);
+    uint16_t length = read_u16(data + 4);
+
+    if (protocol_id != 0 ||
+        length < 2 ||
+        length > 254)
+    {
+        return MODBUS_INVALID_HEADER;
+    }
+
+    if (size != (size_t)length + 6)
+        return MODBUS_FRAME_UNCERTAIN;
+
+    uint8_t function = data[7];
+
+    if (is_request &&
+        function >= 0x01 &&
+        function <= 0x04)
+    {
+        if (size != 12)
+            return MODBUS_INVALID_REQUEST;
+
+        uint16_t address = read_u16(data + 8);
+        uint16_t quantity = read_u16(data + 10);
+
+        uint16_t maximum =
+            (function <= 0x02) ? 2000 : 125;
+
+        if (quantity == 0 || quantity > maximum)
+            return MODBUS_INVALID_REQUEST;
+
+        if ((uint32_t)address + quantity > 65536U)
+            return MODBUS_INVALID_REQUEST;
+    }
+
+    return MODBUS_VALID;
+}
+
 void parse_modbus(const uint8_t *data,
                   size_t size,
                   int is_request)

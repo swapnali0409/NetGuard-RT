@@ -17,7 +17,8 @@ void notify_stm32(const char *alert_type, const char *src_ip)
     {
         event = '4';
     }
-else if (strcmp(alert_type, "Modbus Policy Violation") == 0)
+else if (strcmp(alert_type, "Modbus Policy Violation") == 0 ||
+          strcmp(alert_type, "Modbus Request Rate Exceeded" ) == 0) 
 {
     event = '5';
 }
