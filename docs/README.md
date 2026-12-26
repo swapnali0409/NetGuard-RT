@@ -29,3 +29,5 @@ The recorded tests are educational laboratory or bench results, not industrial c
 ## Experimental evidence
 
 Each module above now includes an **Experimental results and validation** section. Original output screenshots are stored in [evidence/](evidence/); other modules use selected terminal transcripts and measured result tables from the recorded development sessions. Screenshots are original captures, not recreated images. No new experiments were run for this documentation update. The distinction between simulation, isolated firewall tests, physical STM32 bench tests and QEMU deployment is retained.
+
+- [Module 14 - Kernel Programming and Device Driver Integration](module14_kernel_integration.md)

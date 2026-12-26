@@ -4,7 +4,7 @@
 #include "config.h"
 #include "logger.h"
 #include "notification.h"
-
+#include "kernel_event.h"
 static void log_event(const char *path,
                       const char *category,
                       const char *message,
@@ -60,6 +60,8 @@ void log_alert(const char *alert_type,
     log_event(SECURITY_ALERT_LOG,
               "ALERT", alert_type,
               "Source", src_ip);
+
+    kernel_event_publish(alert_type, src_ip);
 }
 
 void log_prevention(const char *action,
