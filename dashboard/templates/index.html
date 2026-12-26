@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetGuard-RT | Security Monitor</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+<script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brand-mark" aria-hidden="true">N</div><div>
+    <strong>NetGuard<span>-RT</span></strong><small>Industrial security monitor</small>
+  </div></div>
+  <nav aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#events">Event log</a><a href="#health">System health</a></nav>
+  <div class="connection"><span id="connectionDot" class="status-dot"></span><span id="connectionStatus" role="status">Connecting</span></div>
+</header>
+<main>
+  <section id="overview" class="intro">
+    <div>
+      <p class="context">LOCAL INDUSTRIAL TESTBENCH</p>
+      <h1>Security overview</h1>
+      <p class="muted">Recorded activity from the NetGuard-RT Linux engine.</p>
+    </div>
+    <div class="controls">
+      <div class="refresh-label" id="lastRefresh">Awaiting data</div>
+      <button id="pauseButton" type="button" aria-pressed="false">Pause updates</button>
+      <button id="refreshButton" class="primary" type="button">Refresh now</button>
+    </div>
+  </section>
+  <p class="notice" id="dataNotice" role="status">Connecting to the local dashboard API. Event counts include historical test records, not confirmed attacks.</p>
+  <section class="metrics" aria-label="Recorded event totals">
+    <article class="metric"><span>Security alerts</span><strong id="alertTotal">—</strong><small>All parsed alert records</small></article>
+    <article class="metric"><span>IPS records</span><strong id="ipsTotal">—</strong><small>All parsed prevention actions</small></article>
+    <article class="metric"><span>Simulated blocks</span><strong id="simulatedTotal">—</strong><small>Simulation only</small></article>
+    <article class="metric"><span>Lab firewall records</span><strong id="labTotal">—</strong><small>Logged actions, not verified prevention</small></article>
+  </section>
+  <div class="visual-grid">
+    <section class="panel" aria-labelledby="trendTitle">
+      <div class="panel-heading"><div><h2 id="trendTitle">Alert history</h2><p>Latest 14 recorded calendar dates</p></div><span class="tag">Security</span></div>
+      <div class="chart" id="dailyChart" aria-label="Alerts by date"></div>
+      <div class="footnote">Dates without recorded alerts are not plotted. No live traffic rate is inferred.</div>
+    </section>
+    <section class="panel" aria-labelledby="typeTitle">
+      <div class="panel-heading"><div><h2 id="typeTitle">Alert categories</h2><p>Distribution of recorded security events</p></div></div>
+      <div class="bars" id="categoryChart"></div>
+    </section>
+  </div>
+  <div class="visual-grid secondary-grid">
+    <section class="panel"><div class="panel-heading"><div><h2>IPS action breakdown</h2><p>Recorded outcomes from prevention log</p></div></div><div id="ipsBreakdown" class="detail-list"></div></section>
+    <section class="panel" id="health"><div class="panel-heading"><div><h2>System health</h2><p>Data source availability</p></div></div>
+       <div class="detail-list">
+        <div><span>Dashboard API</span><b id="apiHealth" class="neutral">Checking</b></div>
+        <div><span>Security log</span><b id="securityHealth" class="neutral">Checking</b></div>
+        <div><span>Prevention log</span><b id="preventionHealth" class="neutral">Checking</b></div>
+        <div><span>Linux capture engine</span><b class="neutral">Not measured</b></div>
+        <div><span>STM32 / FreeRTOS</span><b id="stm32Health" class="neutral">Telemetry pending</b></div>
+       </div>
+    </section>
+  </div>
+  
+    <section class="panel event-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>STM32 hardware telemetry</h2>
+          <p id="telemetryAge">Awaiting health data</p>
+        </div>
+      </div>
+      <div id="stm32Telemetry"
+           class="detail-list"></div>
+    </section>
+    <section class="panel event-panel" id="events" aria-labelledby="eventTitle">
+    <div class="panel-heading"><div><h2 id="eventTitle">Event log</h2><p>Most recent 50 records per data source</p></div></div>
+    <div class="table-toolbar">
+      <div class="tabs" role="group" aria-label="Log type">
+        <button id="securityTab" type="button" aria-pressed="true">Security alerts</button>
+        <button id="ipsTab" type="button" aria-pressed="false">IPS records</button>
+      </div>
+      <label class="filter"><span class="sr-only">Search records</span><input id="searchInput" type="search" placeholder="Filter by IP, event or date" autocomplete="off"></label>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Timestamp (log time)</th><th scope="col">Event</th><th scope="col">Source IP</th><th scope="col">Record type</th></tr></thead>
+      <tbody id="eventRows"><tr><td colspan="4">Waiting for records…</td></tr></tbody>
+    </table></div>
+    <div class="table-footer" id="tableInfo" role="status">No data loaded</div>
+  </section>
+  <footer><span>NetGuard-RT · Local monitoring prototype</span><span>Read-only interface · no traffic enforcement controls</span></footer>
+</main>
+</body>
+</html>

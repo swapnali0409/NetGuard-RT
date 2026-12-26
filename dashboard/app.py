@@ -1,0 +1,38 @@
+from log_reader import read_log
+from stm32_health import read_health
+from flask import Flask, jsonify, render_template
+from pathlib import Path
+
+app = Flask(__name__)
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+SECURITY_LOG = PROJECT_ROOT / "linux_engine/security_alerts.log"
+PREVENTION_LOG = PROJECT_ROOT / "linux_engine/prevention_events.log"
+
+
+@app.get("/")
+def index():
+    return render_template("index.html")
+
+
+@app.get("/api/health")
+def health():
+    return jsonify({
+        "service": "NetGuard-RT Dashboard",
+        "api_status": "online",
+        "security_log_available": SECURITY_LOG.is_file(),
+        "prevention_log_available": PREVENTION_LOG.is_file()
+    })
+
+
+@app.get("/api/dashboard")
+def dashboard_data():
+    return jsonify({
+        "security": read_log(SECURITY_LOG, "ALERT"),
+        "prevention": read_log(PREVENTION_LOG, "IPS"),
+        "stm32": read_health()
+    })
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=False)

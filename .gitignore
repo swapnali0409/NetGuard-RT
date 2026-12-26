@@ -94,3 +94,5 @@ __pycache__/
 /kernel_module/Module.symvers
 /kernel_module/modules.order
 /kernel_module/.tmp_versions/
+
+/dashboard/runtime/
