@@ -85,6 +85,36 @@
     <div class="table-footer" id="tableInfo" role="status">No data loaded</div>
   </section>
   <footer><span>NetGuard-RT · Local monitoring prototype</span><span>Read-only interface · no traffic enforcement controls</span></footer>
+
+<section class="panel" id="performance">
+    <div class="panel-heading">
+        <div>
+            <h2>Performance benchmarks</h2>
+            <p>Recorded local test results, not live traffic metrics.</p>
+        </div>
+    </div>
+    <div id="performanceStatus">Loading benchmark results...</div>
+    <div style="overflow-x:auto">
+        <table>
+            <thead>
+                <tr>
+                    <th>Benchmark</th>
+                    <th>Processed</th>
+                    <th>Rate (pps)</th>
+                    <th>Queue peak</th>
+                    <th>Waits</th>
+                    <th>Drops</th>
+                    <th>Avg (us)</th>
+                    <th>Max (us)</th>
+                    <th>RAM (MiB)</th>
+                </tr>
+            </thead>
+            <tbody id="performanceRows"></tbody>
+        </table>
+    </div>
+</section>
+<script src="{{ url_for('static', filename='performance.js') }}" defer></script>
+
 </main>
 </body>
 </html>

@@ -1,6 +1,9 @@
 #include "config.h"
 
 #include <stdio.h>
+#include <stdint.h>
+#include <inttypes.h>
+#include <time.h>
 #include <string.h>
 #include <pthread.h>
 #include <pcap.h>
@@ -15,6 +18,85 @@ static int rear = 0;
 static int count = 0;
 static int capture_done = 0;
 static int capture_error = 0;
+
+static uint64_t received_packets = 0;
+static uint64_t processed_packets = 0;
+static uint64_t oversized_packets = 0;
+static uint64_t queue_full_events = 0;
+static unsigned int queue_peak = 0;
+
+static uint64_t first_packet_ns = 0;
+static uint64_t last_processed_ns = 0;
+static uint64_t total_analysis_ns = 0;
+static uint64_t max_analysis_ns = 0;
+
+static struct pcap_stat capture_stats;
+static int stats_available = 0;
+
+static uint64_t monotonic_ns(void)
+{
+    struct timespec ts;
+
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+
+    return (uint64_t)ts.tv_sec * 1000000000ULL
+           + (uint64_t)ts.tv_nsec;
+}
+
+static void report_performance(void)
+{
+    double duration = 0.0;
+    double throughput = 0.0;
+    double average_us = 0.0;
+
+    if (first_packet_ns &&
+        last_processed_ns > first_packet_ns)
+    {
+        duration =
+            (last_processed_ns - first_packet_ns) / 1e9;
+
+        throughput = processed_packets / duration;
+    }
+
+    if (processed_packets)
+    {
+        average_us =
+            (double)total_analysis_ns /
+            processed_packets / 1000.0;
+    }
+
+    printf("\n===== PERFORMANCE SUMMARY =====\n");
+    printf("Packets received : %" PRIu64 "\n",
+           received_packets);
+    printf("Packets processed: %" PRIu64 "\n",
+           processed_packets);
+    printf("Oversized packets: %" PRIu64 "\n",
+           oversized_packets);
+    printf("Queue peak       : %u/%d\n",
+           queue_peak, QUEUE_SIZE);
+    printf("Queue full waits : %" PRIu64 "\n",
+           queue_full_events);
+    printf("Duration         : %.6f seconds\n", duration);
+    printf("Throughput       : %.2f packets/sec\n",
+           throughput);
+    printf("Average analysis : %.2f us\n", average_us);
+    printf("Maximum analysis : %.2f us\n",
+           max_analysis_ns / 1000.0);
+
+    if (stats_available)
+    {
+        printf("PCAP received    : %u\n",
+               capture_stats.ps_recv);
+        printf("PCAP drops       : %u\n",
+               capture_stats.ps_drop);
+    }
+    else
+    {
+        printf("PCAP statistics  : unavailable\n");
+    }
+
+    printf("===============================\n");
+}
 
 static const char *filter_expression = DEFAULT_FILTER;
 
@@ -32,10 +114,21 @@ void packet_handler(
 {
     (void)args;
 
+    received_packets++;
+
+    if (!first_packet_ns)
+        first_packet_ns = monotonic_ns();
+
     if(header->caplen > MAX_PACKET_SIZE)
+    {
+        oversized_packets++;
         return;
+    }
 
     pthread_mutex_lock(&lock);
+
+    if (count == QUEUE_SIZE)
+        queue_full_events++;
 
     while(count == QUEUE_SIZE)
     {
@@ -51,6 +144,9 @@ void packet_handler(
     rear = (rear + 1) % QUEUE_SIZE;
 
     count++;
+
+    if ((unsigned int)count > queue_peak)
+        queue_peak = (unsigned int)count;
 
     printf("Capture: Packet stored | Count: %d\n",
            count);
@@ -128,6 +224,12 @@ void *capture_thread(void *arg)
             capture_error = 1;
         }
 
+        if (!capture_error &&
+            pcap_stats(handle, &capture_stats) == 0)
+        {
+            stats_available = 1;
+        }
+
         pcap_close(handle);
     }
 
@@ -176,7 +278,19 @@ void *analysis_thread(void *arg)
 
         pthread_mutex_unlock(&lock);
 
+        uint64_t start = monotonic_ns();
+
         analyze_packet(&packet);
+
+        uint64_t end = monotonic_ns();
+        uint64_t elapsed = end - start;
+
+        processed_packets++;
+        total_analysis_ns += elapsed;
+        last_processed_ns = end;
+
+        if (elapsed > max_analysis_ns)
+            max_analysis_ns = elapsed;
     }
 
     return NULL;
@@ -198,6 +312,8 @@ void capture_signal_done(void)
 
 void capture_cleanup(void)
 {
+    report_performance();
+
     pthread_mutex_destroy(&lock);
     pthread_cond_destroy(&not_empty);
     pthread_cond_destroy(&not_full);

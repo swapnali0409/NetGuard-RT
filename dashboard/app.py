@@ -1,3 +1,4 @@
+from performance_report import read_performance
 from log_reader import read_log
 from stm32_health import read_health
 from flask import Flask, jsonify, render_template
@@ -33,6 +34,11 @@ def dashboard_data():
         "prevention": read_log(PREVENTION_LOG, "IPS"),
         "stm32": read_health()
     })
+
+@app.get("/api/performance")
+def performance():
+    return jsonify(read_performance())
+
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)
