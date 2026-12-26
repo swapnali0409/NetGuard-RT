@@ -253,10 +253,6 @@ echo "Exit status: $?"
 - Physical PLC/STM32 delivery, true inline enforcement, end-to-end latency and performance under load remain to be tested.
 - Module 16 will focus on an authorized physical or hybrid industrial network testbench.
 
-## Interview explanation
-
-“In Module 15, I improved the basic Modbus monitoring engine by validating the MBAP header and supported read requests, checking the client IP and Unit ID, restricting register access and monitoring request rates. I also separated complete Modbus messages within a TCP payload. I tested the rules with synthetic inputs, a mock UART and a controlled clock, and all ten final integration checks passed. The current system is a laboratory prototype; actual industrial deployment requires stream reassembly, physical testing and verified prevention.”
-
 ## Status
 
 Module 15 advanced software implementation and final integration tests completed. Documentation is ready for review and GitHub commit. Physical deployment and production-grade validation are future work.

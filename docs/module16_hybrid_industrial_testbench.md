@@ -420,8 +420,3 @@ The custom FIFO is volatile and reading it consumes queued events. The serial ev
 - UART error history was nonzero; prolonged communication stress testing and heartbeat behavior remain to be evaluated.
 - No certified hard real-time, safety or production performance claim is made.
 - Module 17: build a live monitoring dashboard using verified security event and health data.
-
-## Interview explanation
-
-“I created a hybrid industrial testbench using a Python virtual Modbus PLC and SCADA client on Ubuntu, connected to my physical STM32 running FreeRTOS. NetGuard captured the live TCP packets with libpcap, authorized the normal reads and detected an out-of-policy register read. It then published the alert to the Linux log, my custom kernel FIFO driver and the STM32 via UART. I verified the physical hardware event and the kernel device output. This is a validated monitoring and alerting prototype, not an inline industrial firewall.”
-
