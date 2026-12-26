@@ -2,6 +2,7 @@ from performance_report import read_performance
 from log_reader import read_log
 from stm32_health import read_health
 from flask import Flask, jsonify, render_template
+from engine_metrics import read_linux_metrics
 from pathlib import Path
 
 app = Flask(__name__)
@@ -32,12 +33,18 @@ def dashboard_data():
     return jsonify({
         "security": read_log(SECURITY_LOG, "ALERT"),
         "prevention": read_log(PREVENTION_LOG, "IPS"),
-        "stm32": read_health()
+        "stm32": read_health(),
+        "linux_engine": read_linux_metrics()
     })
 
 @app.get("/api/performance")
 def performance():
     return jsonify(read_performance())
+
+
+@app.get("/api/linux-performance")
+def linux_performance():
+    return jsonify(read_linux_metrics())
 
 
 if __name__ == "__main__":

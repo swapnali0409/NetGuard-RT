@@ -4,7 +4,7 @@
 /* Packet capture configuration */
 #define CAPTURE_INTERFACE "lo"
 #define DEFAULT_FILTER "ip"
-#define CAPTURE_TIMEOUT_MS 1000
+#define CAPTURE_TIMEOUT_MS 100
 #define QUEUE_SIZE 32
 #define MAX_PACKET_SIZE 65535
 #define TOTAL_PACKETS 100

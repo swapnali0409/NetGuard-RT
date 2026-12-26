@@ -53,7 +53,7 @@
         <div><span>Dashboard API</span><b id="apiHealth" class="neutral">Checking</b></div>
         <div><span>Security log</span><b id="securityHealth" class="neutral">Checking</b></div>
         <div><span>Prevention log</span><b id="preventionHealth" class="neutral">Checking</b></div>
-        <div><span>Linux capture engine</span><b class="neutral">Not measured</b></div>
+        <div><span>Linux capture engine</span><b id="linuxEngineHealth" class="neutral">Telemetry pending</b></div>
         <div><span>STM32 / FreeRTOS</span><b id="stm32Health" class="neutral">Telemetry pending</b></div>
        </div>
     </section>
@@ -85,6 +85,17 @@
     <div class="table-footer" id="tableInfo" role="status">No data loaded</div>
   </section>
   <footer><span>NetGuard-RT · Local monitoring prototype</span><span>Read-only interface · no traffic enforcement controls</span></footer>
+
+
+<section class="panel" id="linux-performance">
+    <div class="panel-heading">
+        <div><h2>Linux engine telemetry</h2>
+            <p id="linuxPerformanceStatus">Awaiting metrics</p>
+        </div>
+    </div>
+    <div id="linuxPerformanceRows" class="detail-list"></div>
+</section>
+<script src="{{ url_for('static', filename='linux_performance.js') }}" defer></script>
 
 <section class="panel" id="performance">
     <div class="panel-heading">
