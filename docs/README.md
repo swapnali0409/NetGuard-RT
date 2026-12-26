@@ -32,3 +32,4 @@ Each module above now includes an **Experimental results and validation** sectio
 
 - [Module 14 - Kernel Programming and Device Driver Integration](module14_kernel_integration.md)
 - [Module 15 — Advanced Industrial Protocol Security](module15_advanced_modbus_security.md)
+- [Module 16 — Hybrid Industrial Network Testbench](module16_hybrid_industrial_testbench.md)
