@@ -81,6 +81,45 @@ void serial_close(int fd)
         close(fd);
     }
 }
+static int serial_send_frame(int fd, const char *message, size_t length)
+{
+    size_t sent = 0;
+
+    while (sent < (size_t)length)
+    {
+        ssize_t result = write(fd,
+                               message + sent,
+                               length - sent);
+
+        if (result < 0 && errno == EINTR)
+        {
+            continue;
+        }
+
+        if (result <= 0)
+        {
+            fprintf(stderr, "UART transmission failed\n");
+            return -1;
+        }
+
+        sent += result;
+    }
+
+    if (tcdrain(fd) != 0)
+    {
+        perror("tcdrain failed");
+        return -1;
+    }
+
+    return 0;
+}
+
+
+int serial_send_heartbeat(int fd)
+{
+    return serial_send_frame(fd, "HB\n", 3);
+}
+
 int serial_send_security_event(int fd,
                                char event,
                                const char *src_ip)
@@ -113,33 +152,5 @@ int serial_send_security_event(int fd,
         return -1;
     }
 
-    size_t sent = 0;
-
-    while (sent < (size_t)length)
-    {
-        ssize_t result = write(fd,
-                               message + sent,
-                               length - sent);
-
-        if (result < 0 && errno == EINTR)
-        {
-            continue;
-        }
-
-        if (result <= 0)
-        {
-            fprintf(stderr, "UART transmission failed\n");
-            return -1;
-        }
-
-        sent += result;
-    }
-
-    if (tcdrain(fd) != 0)
-    {
-        perror("tcdrain failed");
-        return -1;
-    }
-
-    return 0;
+    return serial_send_frame(fd, message, (size_t)length);
 }

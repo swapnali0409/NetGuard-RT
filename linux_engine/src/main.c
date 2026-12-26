@@ -77,6 +77,10 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+
+    if (notification_start() != 0)
+        fprintf(stderr, "Heartbeat thread creation failed\n");
+
     pthread_join(capture, NULL);
 
     pthread_join(analysis, NULL);
@@ -88,6 +92,8 @@ int main(int argc, char *argv[])
     ips_cleanup();
 
     capture_cleanup();
+
+    notification_stop();
 
     if (capture_failed())
     {

@@ -67,14 +67,14 @@ def read_health():
         return {"status": "unavailable"}
 
 
-def collect():
+def collect_once():
     fd = os.open(
         DEVICE,
         os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK
     )
 
     try:
-        tty.setraw(fd)
+        tty.setraw(fd, termios.TCSANOW)
 
         settings = termios.tcgetattr(fd)
 
@@ -93,8 +93,12 @@ def collect():
 
         buffer = b""
         report = None
+        last_report = time.monotonic()
 
         while True:
+            if time.monotonic() - last_report > 10:
+                raise OSError("Health report timeout")
+
             ready, _, _ = select.select(
                 [fd], [], [], 1
             )
@@ -138,6 +142,7 @@ def collect():
 
                 if FIELDS.issubset(report):
                     save_health(report)
+                    last_report = time.monotonic()
 
                     print(
                         "[STM32]",
@@ -155,6 +160,21 @@ def collect():
 
     finally:
         os.close(fd)
+
+
+
+def collect():
+    while True:
+        try:
+            collect_once()
+        except (OSError, termios.error) as error:
+            print(
+                "[STM32] Connection lost:",
+                error,
+                "| Retrying in 2 seconds",
+                flush=True
+            )
+            time.sleep(2)
 
 
 if __name__ == "__main__":
