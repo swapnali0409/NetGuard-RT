@@ -2,8 +2,13 @@
 .DEFAULT_GOAL := all
 
 CC = gcc
-CFLAGS ?= -Wall -Wextra -g
-CPPFLAGS += -Iinclude
+CFLAGS ?= -Wall -Wextra -O2 -g
+CFLAGS += -fstack-protector-strong -fPIE
+
+CPPFLAGS += -Iinclude -D_FORTIFY_SOURCE=2
+
+LDFLAGS += -pie -Wl,-z,relro,-z,now,-z,noexecstack
+
 LDLIBS += -lpcap -pthread
 
 BUILD_DIR = build

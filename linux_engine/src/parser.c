@@ -8,6 +8,10 @@
 
 void analyze_packet(Packet *packet)
 {
+    if (packet == NULL ||
+        packet->length > sizeof(packet->data))
+        return;
+
     unsigned char *data = packet->data;
 
     if(packet->length < 34)

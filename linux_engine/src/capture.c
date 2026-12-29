@@ -47,6 +47,9 @@ static int read_setting(const char *name,
 }
 
 static int capture_done = 0;
+static int stop_requested = 0;
+static pcap_t *active_handle = NULL;
+static uint64_t shutdown_discarded = 0;
 static int capture_error = 0;
 
 static uint64_t received_packets = 0;
@@ -102,6 +105,8 @@ static void report_performance(void)
            processed_packets);
     printf("Oversized packets: %" PRIu64 "\n",
            oversized_packets);
+    printf("Shutdown discarded: %" PRIu64 "\n",
+           shutdown_discarded);
     printf("Queue peak       : %u/%d\n",
            queue_peak, queue_limit);
     printf("Queue full waits : %" PRIu64 "\n",
@@ -178,9 +183,16 @@ void packet_handler(
     if (count == queue_limit)
         queue_full_events++;
 
-    while(count == queue_limit)
+    while(count == queue_limit && !stop_requested)
     {
         pthread_cond_wait(&not_full, &lock);
+    }
+
+    if (stop_requested)
+    {
+        shutdown_discarded++;
+        pthread_mutex_unlock(&lock);
+        return;
     }
 
     queue[rear].length = header->caplen;
@@ -275,8 +287,14 @@ void *capture_thread(void *arg)
                     if (live_metrics_start(collect_live_metrics) != 0)
                         fprintf(stderr, "[METRICS] Publisher unavailable\n");
 
-                    if(pcap_loop(handle, capture_limit,
-                                 packet_handler, NULL) == -1)
+                    pthread_mutex_lock(&lock);
+                    active_handle = handle;
+                    int should_capture = !stop_requested;
+                    pthread_mutex_unlock(&lock);
+
+                    if(should_capture &&
+                       pcap_loop(handle, capture_limit,
+                                 packet_handler, NULL) == PCAP_ERROR)
                     {
                         printf("Capture error: %s\n",
                                pcap_geterr(handle));
@@ -284,6 +302,10 @@ void *capture_thread(void *arg)
                         capture_error = 1;
                     }
                 }
+
+                pthread_mutex_lock(&lock);
+                active_handle = NULL;
+                pthread_mutex_unlock(&lock);
 
                 pcap_freecode(&filter);
             }
@@ -374,6 +396,20 @@ void *analysis_thread(void *arg)
 void capture_set_filter(const char *expression)
 {
     filter_expression = expression;
+}
+
+void capture_request_stop(void)
+{
+    pthread_mutex_lock(&lock);
+
+    stop_requested = 1;
+
+    if (active_handle != NULL)
+        pcap_breakloop(active_handle);
+
+    pthread_cond_broadcast(&not_full);
+
+    pthread_mutex_unlock(&lock);
 }
 
 void capture_signal_done(void)

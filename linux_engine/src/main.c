@@ -1,66 +1,134 @@
 #include "capture.h"
-#include "ids.h"
 #include "ips.h"
-#include "logger.h"
-#include "modbus.h"
-#include "modbus_security.h"
+#include "notification.h"
+
 #include <stdio.h>
 #include <string.h>
 #include <pthread.h>
-#include <pcap.h>
-#include <arpa/inet.h>
-#include <time.h>
-#include <unistd.h>
+#include <signal.h>
 #include <stdatomic.h>
-#include "firewall.h"
-#include "serial.h"
+#include <stdbool.h>
+#include <errno.h>
+#include <time.h>
 
-#include "notification.h"
-void detect_tcp_attack(unsigned char flags,const char *src_ip);
-void detect_icmp_flood(unsigned char type,const char *src_ip);
-void detect_port_scan(const char *src_ip, unsigned int dst_port);
-void log_alert(const char *alert_type, const char *src_ip);
-void block_ip(const char *ip);
+static sigset_t shutdown_signals;
 
-void log_prevention(const char *action, const char *ip);
-void remove_expired_ips(void);
+static atomic_bool shutdown_finished = false;
+static atomic_bool signal_wait_failed = false;
 
+static void *signal_worker(void *arg)
+{
+    (void)arg;
 
+    const struct timespec interval = {0, 200000000};
 
-void *expiration_thread(void *arg);
+    while (!atomic_load(&shutdown_finished))
+    {
+        int sig = sigtimedwait(
+            &shutdown_signals, NULL, &interval
+        );
 
-/* Main function */
+        if (sig == SIGINT || sig == SIGTERM)
+        {
+            capture_request_stop();
+
+            printf("\n[SIGNAL] %s received\n",
+                   sig == SIGINT ? "SIGINT" : "SIGTERM");
+
+            printf("[SHUTDOWN] Graceful shutdown requested\n");
+
+            return NULL;
+        }
+
+        if (sig == -1 &&
+            errno != EAGAIN &&
+            errno != EINTR)
+        {
+            perror("Signal wait failed");
+
+            atomic_store(&signal_wait_failed, true);
+            capture_request_stop();
+
+            return NULL;
+        }
+    }
+
+    return NULL;
+}
 
 int main(int argc, char *argv[])
 {
-    if (argc > 1)
+    if (argc == 2 && strcmp(argv[1], "--help") == 0)
     {
+        printf("Usage: %s [BPF filter]\n", argv[0]);
+        printf("Example: %s \"tcp port 1502\"\n", argv[0]);
+        return 0;
+    }
+
+    if (argc > 2)
+    {
+        fprintf(stderr, "Too many command-line arguments\n");
+        return 2;
+    }
+
+    if (argc == 2)
+    {
+        if (argv[1][0] == '\0' || strlen(argv[1]) > 4096)
+        {
+            fprintf(stderr, "Invalid BPF filter length\n");
+            return 2;
+        }
+
         capture_set_filter(argv[1]);
     }
 
+    sigemptyset(&shutdown_signals);
+    sigaddset(&shutdown_signals, SIGINT);
+    sigaddset(&shutdown_signals, SIGTERM);
+
+    if (pthread_sigmask(SIG_BLOCK,
+                        &shutdown_signals, NULL) != 0)
+    {
+        fprintf(stderr, "Signal mask setup failed\n");
+        return 1;
+    }
+
+    pthread_t signals;
     pthread_t capture;
     pthread_t analysis;
     pthread_t expiration;
 
+    bool expiration_started = false;
+    bool analysis_started = false;
+
+    int result = 1;
+
     printf("===== NetGuard-RT Engine =====\n");
+
+    if (pthread_create(&signals, NULL,
+                       signal_worker, NULL) != 0)
+    {
+        fprintf(stderr, "Signal thread creation failed\n");
+        return 1;
+    }
 
     if (pthread_create(&expiration, NULL,
                        expiration_thread, NULL) != 0)
     {
         fprintf(stderr, "Expiration thread creation failed\n");
-        return 1;
+        goto cleanup;
     }
+
+    expiration_started = true;
 
     if (pthread_create(&analysis, NULL,
                        analysis_thread, NULL) != 0)
     {
         fprintf(stderr, "Analysis thread creation failed\n");
-
-        ips_stop_expiration();
-        pthread_join(expiration, NULL);
-
-        return 1;
+        goto cleanup;
     }
+
+    analysis_started = true;
 
     if (pthread_create(&capture, NULL,
                        capture_thread, NULL) != 0)
@@ -69,42 +137,46 @@ int main(int argc, char *argv[])
 
         capture_signal_done();
 
-        pthread_join(analysis, NULL);
-
-        ips_stop_expiration();
-        pthread_join(expiration, NULL);
-
-        return 1;
+        goto cleanup;
     }
-
 
     if (notification_start() != 0)
         fprintf(stderr, "Heartbeat thread creation failed\n");
 
     pthread_join(capture, NULL);
 
-    pthread_join(analysis, NULL);
+    result = capture_failed() ? 1 : 0;
 
-    ips_stop_expiration();
+cleanup:
 
-    pthread_join(expiration, NULL);
+    if (analysis_started)
+        pthread_join(analysis, NULL);
 
-    ips_cleanup();
+    atomic_store(&shutdown_finished, true);
+    pthread_join(signals, NULL);
 
-    capture_cleanup();
+    if (atomic_load(&signal_wait_failed))
+        result = 1;
+
+    if (expiration_started)
+    {
+        ips_stop_expiration();
+        pthread_join(expiration, NULL);
+    }
 
     notification_stop();
 
-    if (capture_failed())
+    ips_cleanup();
+    capture_cleanup();
+
+    if (result != 0)
     {
-        printf("\nPacket capture failed\n");
-        return 1;
+        fprintf(stderr, "\nEngine stopped with errors\n");
+        return result;
     }
 
-    printf("\nPacket processing completed\n");
+    printf("\n[SHUTDOWN] Resources released successfully\n");
+    printf("Packet processing completed\n");
 
     return 0;
 }
-
-
-
