@@ -33,3 +33,10 @@ Each module above now includes an **Experimental results and validation** sectio
 - [Module 14 - Kernel Programming and Device Driver Integration](module14_kernel_integration.md)
 - [Module 15 — Advanced Industrial Protocol Security](module15_advanced_modbus_security.md)
 - [Module 16 — Hybrid Industrial Network Testbench](module16_hybrid_industrial_testbench.md)
+
+- [Module 17 - Real-Time Monitoring Dashboard](module17_realtime_monitoring_dashboard.md)
+- [Module 18 - System Reliability and Fault Recovery](module18_system_reliability_and_fault_recovery.md)
+- [Module 19 - Performance Benchmarking and Optimization](module19_performance_benchmarking_and_optimization.md)
+- [Module 20 - Security Hardening and Secure Execution](module20_security_hardening_and_secure_execution.md)
+- [Module 21 - Linux Deployment and Service Management](module21_linux_deployment_and_service_management.md)
+- [Module 22 - Final System Integration and Validation](module22_final_system_integration_and_validation.md)
