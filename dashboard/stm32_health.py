@@ -94,6 +94,8 @@ def collect_once():
         buffer = b""
         report = None
         last_report = time.monotonic()
+        trace_enabled = os.getenv("NETGUARD_STM32_EVENT_TRACE") == "1"
+        event_trace = False
 
         while True:
             if time.monotonic() - last_report > 10:
@@ -122,6 +124,15 @@ def collect_once():
                 line = line.decode(
                     "utf-8", errors="replace"
                 ).strip()
+
+                if trace_enabled:
+                    if line.startswith("====="):
+                        event_trace = (
+                            line == "===== SECURITY EVENT ====="
+                        )
+
+                    if event_trace and line:
+                        print("[STM32 EVENT]", line, flush=True)
 
                 if line == "===== SYSTEM HEALTH =====":
                     report = {}
