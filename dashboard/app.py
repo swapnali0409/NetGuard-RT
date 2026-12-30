@@ -1,3 +1,4 @@
+import os
 from performance_report import read_performance
 from log_reader import read_log
 from stm32_health import read_health
@@ -9,8 +10,13 @@ app = Flask(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-SECURITY_LOG = PROJECT_ROOT / "linux_engine/security_alerts.log"
-PREVENTION_LOG = PROJECT_ROOT / "linux_engine/prevention_events.log"
+STATE_DIR = Path(os.environ.get(
+    "NETGUARD_STATE_DIR",
+    PROJECT_ROOT / "linux_engine"
+))
+
+SECURITY_LOG = STATE_DIR / "security_alerts.log"
+PREVENTION_LOG = STATE_DIR / "prevention_events.log"
 
 
 @app.get("/")

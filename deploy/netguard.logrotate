@@ -1,0 +1,15 @@
+/var/lib/netguard/security_alerts.log /var/lib/netguard/prevention_events.log {
+    daily
+    maxsize 1M
+    rotate 7
+
+    missingok
+    notifempty
+
+    compress
+    delaycompress
+    nodateext
+
+    su netguard @READER_GROUP@
+    create 0640 netguard @READER_GROUP@
+}

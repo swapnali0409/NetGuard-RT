@@ -18,6 +18,13 @@ static pthread_t heartbeat_thread;
 static atomic_bool heartbeat_running = false;
 static bool heartbeat_started = false;
 
+static bool serial_enabled(void)
+{
+    const char *value = getenv("NETGUARD_SERIAL_ENABLED");
+
+    return value == NULL || strcmp(value, "1") == 0;
+}
+
 static int transmit_stm32(bool heartbeat,
                           char event,
                           const char *src_ip)
@@ -70,6 +77,8 @@ static void *heartbeat_worker(void *arg)
 
 int notification_start(void)
 {
+    if (!serial_enabled())
+        return 0;
     const char *enabled = getenv("NETGUARD_HEARTBEAT");
 
     if (!enabled || strcmp(enabled, "1") != 0)
@@ -111,6 +120,8 @@ void notification_stop(void)
 
 void notify_stm32(const char *alert_type, const char *src_ip)
 {
+    if (!serial_enabled())
+        return;
     char event;
 
     if (strcmp(alert_type, "Possible ICMP Flood") == 0)

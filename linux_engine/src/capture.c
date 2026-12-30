@@ -22,7 +22,7 @@ static int count = 0;
 static int queue_limit = QUEUE_SIZE;
 
 static int read_setting(const char *name,
-                        int fallback, int maximum)
+                        int fallback, int minimum, int maximum)
 {
     const char *value = getenv(name);
 
@@ -35,7 +35,7 @@ static int read_setting(const char *name,
     long result = strtol(value, &end, 10);
 
     if (errno != 0 || end == value || *end != '\0' ||
-        result < 1 || result > maximum)
+        result < minimum || result > maximum)
     {
         fprintf(stderr,
                 "Invalid %s; using default %d\n",
@@ -223,21 +223,24 @@ void *capture_thread(void *arg)
     (void)arg;
 
     int capture_limit = read_setting(
-        "NETGUARD_CAPTURE_COUNT", TOTAL_PACKETS, 1000000);
+        "NETGUARD_CAPTURE_COUNT", TOTAL_PACKETS, 0, 1000000);
 
     pthread_mutex_lock(&lock);
 
     queue_limit = read_setting(
-        "NETGUARD_QUEUE_LIMIT", QUEUE_SIZE, QUEUE_SIZE);
+        "NETGUARD_QUEUE_LIMIT", QUEUE_SIZE, 1, QUEUE_SIZE);
 
     pthread_mutex_unlock(&lock);
 
-    printf("Capture limit: %d packets\n", capture_limit);
+    if (capture_limit == 0)
+        printf("Capture mode: continuous\n");
+    else
+        printf("Capture limit: %d packets\n", capture_limit);
     printf("Queue capacity: %d packets\n", queue_limit);
 
     int capture_timeout = read_setting(
         "NETGUARD_CAPTURE_TIMEOUT_MS",
-        CAPTURE_TIMEOUT_MS, 10000);
+        CAPTURE_TIMEOUT_MS, 1, 10000);
 
     printf("Capture timeout: %d ms\n", capture_timeout);
 
@@ -293,7 +296,7 @@ void *capture_thread(void *arg)
                     pthread_mutex_unlock(&lock);
 
                     if(should_capture &&
-                       pcap_loop(handle, capture_limit,
+                       pcap_loop(handle, capture_limit == 0 ? -1 : capture_limit,
                                  packet_handler, NULL) == PCAP_ERROR)
                     {
                         printf("Capture error: %s\n",

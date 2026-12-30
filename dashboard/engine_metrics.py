@@ -1,8 +1,15 @@
+import os
 import json
 import time
 from pathlib import Path
 
-SNAPSHOT = Path(__file__).resolve().parent / "runtime/linux_performance.json"
+STATE_DIR = os.environ.get("NETGUARD_STATE_DIR")
+
+SNAPSHOT = (
+    Path(STATE_DIR) / "linux_performance.json"
+    if STATE_DIR
+    else Path(__file__).resolve().parent / "runtime/linux_performance.json"
+)
 BOOT_ID = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
 
 

@@ -58,6 +58,7 @@ static void *signal_worker(void *arg)
 
 int main(int argc, char *argv[])
 {
+    setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc == 2 && strcmp(argv[1], "--help") == 0)
     {
         printf("Usage: %s [BPF filter]\n", argv[0]);
